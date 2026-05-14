@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>吉他练习助手</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif;
+  background: #1A1C1E; color: #E6E6E6;
+  min-height: 100vh; overflow-x: hidden;
+}
+#app { max-width: 720px; margin: 0 auto; padding: 32px 24px; }
+
+/* Brand header */
+.brand-header { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
+.brand-icon { flex-shrink: 0; }
+.brand-bar { flex: 1; height: 4px; background: #3A3C3E; }
+
+/* Tabs */
+.tabs { display: flex; gap: 0; margin-bottom: 24px; }
+.tab-btn {
+  flex: 1; padding: 10px 0; text-align: center; cursor: pointer;
+  background: none; border: none; color: #8A8A8A; font-size: 13px;
+  font-weight: 600; letter-spacing: 1px; text-transform: uppercase;
+  border-bottom: 2px solid #3A3C3E; transition: all .2s;
+}
+.tab-btn:hover { color: #E6E6E6; }
+.tab-btn.active { color: #b87a4a; border-bottom-color: #b87a4a; }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+/* Card */
+.card {
+  background: #222428; border: 2px solid #3A3C3E;
+  padding: 20px; margin-bottom: 16px;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 18px; border: 2px solid #3A3C3E;
+  background: transparent; color: #E6E6E6; cursor: pointer;
+  font-size: 13px; font-weight: 600; letter-spacing: 0.5px;
+  transition: all .2s;
+}
+.btn:hover { background: #3A3C3E; color: #E6E6E6; }
+.btn-primary { background: #b87a4a; border-color: #b87a4a; color: #fff; }
+.btn-primary:hover { background: #a86a3a; border-color: #a86a3a; color: #fff; }
+.btn-danger { background: #b05a52; border-color: #b05a52; color: #fff; }
+.btn-danger:hover { background: #a04a42; border-color: #a04a42; color: #fff; }
+.btn-sm { padding: 5px 12px; font-size: 11px; }
+.btn.active-view { background: #b87a4a; color: #fff; }
+
+/* Forms */
+input[type="text"], input[type="number"], select {
+  background: #2A2C2E; border: 2px solid #3A3C3E;
+  color: #E6E6E6; padding: 6px 10px; font-size: 13px; width: 100%;
+  outline: none; font-family: inherit;
+}
+input[type="text"]:focus, input[type="number"]:focus, select:focus { border-color: #b87a4a; }
+input[type="range"] { width: 100%; accent-color: #b87a4a; }
+label { font-size: 12px; color: #9A9A9A; font-weight: 600; letter-spacing: 0.3px; }
+
+/* Module list */
+.module-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px; background: #2A2C2E;
+  border: 2px solid #3A3C3E; margin-bottom: 6px; cursor: grab;
+  transition: border-color .2s;
+}
+.module-item.dragging { opacity: .5; }
+.module-item.drag-over { border-color: #b87a4a; }
+.module-item .handle {
+  cursor: grab; width: 14px; height: 14px;
+  border: 2px solid #6A6A6A; border-radius: 50%;
+  flex-shrink: 0; user-select: none;
+}
+.module-item .name { flex: 1; font-size: 14px; font-weight: 500; color: #E6E6E6; }
+.module-item .duration { font-size: 13px; color: #9A9A9A; min-width: 60px; text-align: right; font-variant-numeric: tabular-nums; }
+.module-item .badge {
+  font-size: 10px; padding: 2px 10px; border: 2px solid #6A6A6A;
+  background: transparent; color: #E6E6E6; font-weight: 600;
+  letter-spacing: 0.5px;
+}
+.module-item .badge.rest { border-color: #6a8a6a; color: #6a8a6a; }
+.module-item .badge.practice { border-color: #E6E6E6; color: #E6E6E6; }
+.module-item .badge.metro { border-color: #b87a4a; color: #b87a4a; }
+.module-actions { display: flex; gap: 4px; }
+
+/* Timer display */
+.timer-display { text-align: center; padding: 48px 20px 32px; position: relative; }
+.timer-display::before {
+  content: ''; position: absolute; top: 20px; left: 50%;
+  transform: translateX(-50%); width: 40px; height: 4px; background: #b87a4a;
+}
+.timer-display .module-name { font-size: 14px; color: #9A9A9A; font-weight: 600; letter-spacing: 1px; margin-bottom: 12px; text-transform: uppercase; }
+.timer-display .time {
+  font-size: 88px; font-weight: 800; letter-spacing: 2px;
+  font-variant-numeric: tabular-nums; color: #E6E6E6; line-height: 1;
+}
+.timer-display .time.warning { color: #b87a4a; }
+.timer-display .time.danger { color: #b05a52; }
+.progress-bar { width: 100%; height: 4px; background: #3A3C3E; margin: 20px 0; overflow: hidden; }
+.progress-bar .fill { height: 100%; background: #b87a4a; transition: width .3s; }
+.timer-controls { display: flex; justify-content: center; gap: 8px; margin-top: 20px; flex-wrap: wrap; }
+.next-module { font-size: 12px; color: #9A9A9A; margin-top: 8px; letter-spacing: 0.3px; }
+
+/* Module progress */
+.module-progress { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 24px; }
+.module-dot {
+  width: 36px; height: 36px; display: flex; align-items: center;
+  justify-content: center; font-size: 11px; font-weight: 700;
+  background: #2A2C2E; color: #6A6A6A; border: 2px solid #3A3C3E;
+}
+.module-dot.done { background: #E6E6E6; color: #1A1C1E; border-color: #E6E6E6; }
+.module-dot.current { border-color: #b87a4a; color: #b87a4a; }
+
+/* Metronome */
+.metro-controls { text-align: center; }
+.bpm-display { font-size: 72px; font-weight: 800; color: #E6E6E6; margin: 8px 0; line-height: 1; }
+.bpm-slider { max-width: 360px; margin: 8px auto; }
+.metro-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin: 16px 0; }
+.metro-beat-indicator { display: flex; gap: 10px; justify-content: center; margin: 16px 0; }
+.beat-dot {
+  width: 20px; height: 20px; border-radius: 50%;
+  background: transparent; border: 2px solid #3A3C3E; transition: all .1s;
+}
+.beat-dot.active { background: #b87a4a; border-color: #b87a4a; transform: scale(1.3); }
+.beat-dot.emphasis { border-color: #E6E6E6; }
+.beat-dot.emphasis.active { background: #E6E6E6; border-color: #E6E6E6; }
+
+/* Modal */
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 100; justify-content: center; align-items: center; }
+.modal-overlay.show { display: flex; }
+.modal { background: #222428; border: 2px solid #3A3C3E; padding: 28px; max-width: 500px; width: 90%; max-height: 90vh; overflow-y: auto; }
+.modal h3 { margin-bottom: 20px; font-size: 18px; font-weight: 700; }
+.form-group { margin-bottom: 14px; }
+.form-group label { display: block; margin-bottom: 4px; }
+.form-row { display: flex; gap: 10px; align-items: center; }
+.form-row input[type="number"] { max-width: 80px; }
+.checkbox-row { display: flex; align-items: center; gap: 8px; }
+.checkbox-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: #b87a4a; }
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 24px; }
+.ladder-settings { margin-top: 12px; padding: 16px; background: #2A2C2E; border: 2px solid #3A3C3E; }
+.ladder-status { font-size: 12px; color: #b87a4a; margin-top: 4px; font-weight: 600; }
+.empty-state { text-align: center; padding: 40px; color: #6A6A6A; }
+.empty-state p { font-size: 14px; }
+
+/* Timer settings */
+.timer-settings { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; padding: 12px 16px; background: #2A2C2E; border: 2px solid #3A3C3E; margin-bottom: 12px; }
+.timer-settings label { display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px; color: #E6E6E6; }
+.timer-settings input[type="checkbox"] { width: 16px; height: 16px; accent-color: #b87a4a; }
+
+/* Template */
+.template-card { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.template-card select { flex: 1; min-width: 160px; }
+.template-total { font-size: 11px; color: #9A9A9A; margin-left: auto; }
+
+/* Step mode */
+.step-mode { display: flex; gap: 14px; margin-bottom: 8px; }
+.step-mode label { display: flex; align-items: center; gap: 4px; cursor: pointer; font-size: 12px; color: #E6E6E6; }
+.step-mode input[type="radio"] { accent-color: #b87a4a; }
+.ladder-total-time { font-size: 11px; color: #9A9A9A; margin-top: 8px; text-align: right; }
+.metro-sound-row { display: flex; align-items: center; gap: 8px; margin: 12px 0; }
+.metro-sound-row select { max-width: 130px; }
+
+/* Logs */
+.log-day-group { margin-bottom: 24px; }
+.log-day-header {
+  display: flex; align-items: center; gap: 12px;
+  padding: 8px 0 8px; margin-bottom: 8px;
+  border-bottom: 2px solid #3A3C3E; font-size: 14px; font-weight: 600;
+}
+.log-day-header .log-day-total { font-size: 18px; font-weight: 700; color: #E6E6E6; margin-left: auto; }
+.log-day-status { font-size: 13px; }
+.log-session { padding: 10px 0 10px 14px; border-left: 2px solid #b87a4a; margin-bottom: 6px; }
+.log-session-time { font-size: 12px; color: #9A9A9A; margin-bottom: 4px; }
+.log-module-item { display: flex; justify-content: space-between; align-items: center; padding: 3px 0; font-size: 13px; }
+.log-module-item span:last-child { color: #9A9A9A; font-size: 12px; }
+.log-period-nav { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+.log-period-nav .period-label { flex: 1; text-align: center; font-size: 13px; color: #E6E6E6; font-weight: 600; }
+.log-period-summary { text-align: center; padding: 12px; border-top: 2px solid #3A3C3E; font-size: 14px; color: #E6E6E6; font-weight: 700; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="brand-header">
+    <svg class="brand-icon" width="28" height="28" viewBox="0 0 28 28" fill="none">
+      <circle cx="14" cy="14" r="12" stroke="#E6E6E6" stroke-width="2"/>
+      <circle cx="14" cy="14" r="4" fill="#b87a4a"/>
+      <line x1="14" y1="2" x2="14" y2="8" stroke="#E6E6E6" stroke-width="1.5"/>
+      <line x1="14" y1="20" x2="14" y2="26" stroke="#E6E6E6" stroke-width="1.5"/>
+    </svg>
+    <span style="font-size:13px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#E6E6E6;">Practice</span>
+    <div class="brand-bar"></div>
+  </div>
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="timer">练习计时器</button>
+    <button class="tab-btn" data-tab="metronome">节拍器</button>
+    <button class="tab-btn" data-tab="logs">练习日志</button>
+  </div>
+
+  <!-- Timer Tab -->
+  <div class="tab-content active" id="tab-timer">
+    <div id="timer-setup">
+      <div class="card">
+        <div class="template-card">
+          <label style="white-space:nowrap;">预设模板</label>
+          <select id="template-select"></select>
+          <button class="btn btn-sm" id="btn-template-save">💾 另存</button>
+          <button class="btn btn-sm btn-danger" id="btn-template-del">🗑 删除</button>
+          <span class="template-total" id="template-total"></span>
+        </div>
+      </div>
+      <div class="timer-settings">
+        <label><input type="checkbox" id="setting-countdown" checked> 倒计时</label>
+        <label><input type="checkbox" id="setting-auto" checked> 自动切换</label>
+      </div>
+      <div id="module-list"></div>
+      <div style="display:flex; gap:8px; margin:12px 0; flex-wrap:wrap;">
+        <button class="btn btn-primary btn-sm" id="btn-add-module">+ 添加练习模块</button>
+        <button class="btn btn-sm" id="btn-add-rest">+ 添加休息</button>
+      </div>
+      <div class="card" style="text-align:center;">
+        <div style="font-size:13px;color:#8b949e;">总时间</div>
+        <div style="font-size:32px;font-weight:800;color:#E6E6E6;" id="total-time-display">0:00</div>
+      </div>
+      <button class="btn btn-primary" id="btn-start" style="width:100%;padding:14px;font-size:16px;justify-content:center;">▶ 开始练习</button>
+    </div>
+    <div id="timer-active" style="display:none;">
+      <div class="card timer-display">
+        <div class="module-name" id="active-module-name">-</div>
+        <div class="time" id="active-time">0:00</div>
+        <div class="ladder-status" id="active-ladder-status"></div>
+        <div class="progress-bar"><div class="fill" id="active-progress" style="width:0%"></div></div>
+        <div class="next-module" id="active-next">下一个：-</div>
+        <div class="timer-controls">
+          <button class="btn" id="btn-pause">⏸ 暂停</button>
+          <button class="btn btn-danger" id="btn-stop">⏹ 结束练习</button>
+        </div>
+      </div>
+      <div class="module-progress" id="active-module-progress"></div>
+    </div>
+  </div>
+
+  <!-- Metronome Tab -->
+  <div class="tab-content" id="tab-metronome">
+    <div class="card metro-controls">
+      <div class="bpm-display" id="metro-bpm-display">120</div>
+      <div class="bpm-slider"><input type="range" id="metro-slider" min="0" max="200" value="120" step="1"></div>
+      <div class="form-row" style="justify-content:center;margin:8px 0;">
+        <input type="number" id="metro-bpm-input" value="120" min="0" max="200" style="max-width:100px;text-align:center;font-size:18px;">
+      </div>
+      <div class="metro-sound-row" style="justify-content:center;">
+        <label>音色</label>
+        <select id="metro-sound">
+          <option value="click">Click</option>
+          <option value="beep">Beep</option>
+          <option value="electronic">Electronic</option>
+        </select>
+      </div>
+      <div class="metro-sound-row" style="justify-content:center;">
+        <label><input type="checkbox" id="metro-countdown-enable"> 倒计时</label>
+        <input type="number" id="metro-countdown-min" value="5" min="1" max="999" style="max-width:60px;"> 分
+        <input type="number" id="metro-countdown-sec" value="0" min="0" max="59" style="max-width:60px;"> 秒
+      </div>
+    </div>
+    <div class="card">
+      <div class="metro-grid">
+        <div class="form-group">
+          <label>拍号</label>
+          <select id="metro-time-sig">
+            <option value="2/4">2/4</option><option value="3/4">3/4</option>
+            <option value="4/4" selected>4/4</option><option value="6/8">6/8</option>
+          </select>
+        </div>
+        <div></div>
+        <div style="display:flex;align-items:flex-end;">
+          <button class="btn btn-primary" id="btn-metro-toggle" style="width:100%;padding:10px;justify-content:center;font-size:16px;">▶ 开始</button>
+        </div>
+      </div>
+      <div class="metro-beat-indicator" id="metro-beats"></div>
+    </div>
+    <div class="card">
+      <div class="checkbox-row"><input type="checkbox" id="metro-ladder"><label>阶梯练习模式</label></div>
+      <div class="ladder-settings" id="metro-ladder-settings" style="display:none;">
+        <div class="form-row" style="margin-bottom:8px;">
+          <label>起始 BPM</label><input type="number" id="ladder-start" value="60" min="0" max="200">
+          <label>→ 目标 BPM</label><input type="number" id="ladder-end" value="120" min="0" max="200">
+        </div>
+        <div class="step-mode">
+          <label><input type="radio" name="ladder-step-mode" value="manual" checked> 手动设步长</label>
+          <label><input type="radio" name="ladder-step-mode" value="auto"> 自动设级数</label>
+        </div>
+        <div class="form-row" id="ladder-step-row"><label>步长</label><input type="number" id="ladder-step" value="5" min="1" max="200"><label>BPM</label></div>
+        <div class="form-row" id="ladder-levels-row" style="display:none;"><label>总级数</label><input type="number" id="ladder-levels" value="12" min="2" max="200"><label>级</label></div>
+        <div class="form-row"><label>每级</label><input type="number" id="ladder-duration" value="30" min="5" max="600"><label>秒</label></div>
+        <div class="ladder-total-time" id="ladder-total-time"></div>
+      </div>
+      <div id="metro-ladder-status" style="margin-top:8px;text-align:center;font-size:13px;color:#f0883e;"></div>
+    </div>
+  </div>
+
+  <!-- Logs Tab -->
+  <div class="tab-content" id="tab-logs">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <div style="font-size:14px;color:#8b949e;" id="log-count">共 0 次练习</div>
+      <button class="btn btn-sm btn-danger" id="btn-clear-logs">清空日志</button>
+    </div>
+    <div class="log-period-nav" id="log-period-nav">
+      <button class="btn btn-sm" id="btn-period-prev">←</button>
+      <span class="period-label" id="period-label">全部</span>
+      <button class="btn btn-sm" id="btn-period-next">→</button>
+    </div>
+    <div style="display:flex; gap:8px; margin-bottom:12px;">
+      <button class="btn btn-sm active-view" data-view="day">按天</button>
+      <button class="btn btn-sm" data-view="week">周</button>
+      <button class="btn btn-sm" data-view="month">月</button>
+    </div>
+    <div class="card" id="log-list"><div class="empty-state"><p>还没有练习记录</p></div></div>
+  </div>
+
+  <!-- Module Settings Modal -->
+  <div class="modal-overlay" id="modal-overlay">
+    <div class="modal">
+      <h3 id="modal-title">模块设置</h3>
+      <div class="form-group"><label>名称</label><input type="text" id="modal-name"></div>
+      <div class="form-row">
+        <div class="form-group" style="flex:1;"><label>分钟</label><input type="number" id="modal-min" value="5" min="0" max="999"></div>
+        <div class="form-group" style="flex:1;"><label>秒</label><input type="number" id="modal-sec" value="0" min="0" max="59"></div>
+      </div>
+      <div class="form-group"><div class="checkbox-row"><input type="checkbox" id="modal-metro-enable"><label>启用节拍器</label></div></div>
+      <div id="modal-metro-settings" style="display:none;">
+        <div class="form-group">
+          <label>BPM (0-200)</label>
+          <input type="range" id="modal-bpm" min="0" max="200" value="80" step="1">
+          <div style="text-align:center;font-size:18px;font-weight:700;" id="modal-bpm-display">80</div>
+        </div>
+        <div class="form-group"><label>拍号</label><select id="modal-time-sig"><option value="2/4">2/4</option><option value="3/4">3/4</option><option value="4/4" selected>4/4</option><option value="6/8">6/8</option></select></div>
+        <div class="form-group"><label>音色</label><select id="modal-sound"><option value="click">Click</option><option value="beep">Beep</option><option value="electronic">Electronic</option></select></div>
+        <div class="form-group"><div class="checkbox-row"><input type="checkbox" id="modal-ladder"><label>阶梯练习模式</label></div></div>
+        <div class="ladder-settings" id="modal-ladder-settings" style="display:none;">
+          <div class="form-row" style="margin-bottom:8px;"><label>起始</label><input type="number" id="modal-ladder-start" value="60" min="0" max="200" style="max-width:70px;"><label>→ 目标</label><input type="number" id="modal-ladder-end" value="120" min="0" max="200" style="max-width:70px;"></div>
+          <div class="step-mode"><label><input type="radio" name="modal-ladder-step-mode" value="manual" checked> 手动设步长</label><label><input type="radio" name="modal-ladder-step-mode" value="auto"> 自动设级数</label></div>
+          <div class="form-row" id="modal-ladder-step-row"><label>步长</label><input type="number" id="modal-ladder-step" value="5" min="1" max="200" style="max-width:70px;"><label>BPM</label></div>
+          <div class="form-row" id="modal-ladder-levels-row" style="display:none;"><label>总级数</label><input type="number" id="modal-ladder-levels" value="12" min="2" max="200" style="max-width:70px;"></div>
+          <div class="form-row"><label>每级</label><input type="number" id="modal-ladder-duration" value="30" min="5" max="600" style="max-width:80px;"><label>秒</label></div>
+          <div class="ladder-total-time" id="modal-ladder-total-time"></div>
+        </div>
+      </div>
+      <div class="modal-actions"><button class="btn" id="modal-cancel">取消</button><button class="btn btn-primary" id="modal-save">确定</button></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ====== 工具 ======
+function formatTime(s) {
+  s = Math.max(0, Math.round(s));
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+function genId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function clamp(v, min, max) { return Math.max(min, Math.min(max, v || 0)); }
+function pad2(n) { return String(n).padStart(2, '0'); }
+const DAY_NAMES = ['日', '一', '二', '三', '四', '五', '六'];
+
+function getMonday(d) {
+  d = new Date(d); const day = d.getDay();
+  d.setDate(d.getDate() - (day === 0 ? 6 : day - 1));
+  d.setHours(0,0,0,0); return d;
+}
+
+// ====== 数据 ======
+let modules = [];
+let logs = [];
+let templates = [];
+let settings = { countdown: true, autoSwitch: true };
+let session = null;
+let metro = null;
+let practiceMetro = null;
+let _metroInit = false;
+let logView = 'day';
+let logPeriodOffset = 0;
+
+const DEFAULT_TEMPLATES = [
+  { id:'builtin-4', name:'日常练习（74分钟）', modules:[
+      { name:'热身（手指伸展+开放和弦复习）', duration:300, type:'practice', metronome:{enabled:false} },
+      { name:'和弦单独练习（4-5个常用和弦）', duration:900, type:'practice', metronome:{enabled:false} },
+      { name:'休息', duration:180, type:'rest', metronome:{enabled:false} },
+      { name:'和弦转换练习（G→Cadd9→Dsus4等）', duration:600, type:'practice', metronome:{enabled:false} },
+      { name:'休息', duration:180, type:'rest', metronome:{enabled:false} },
+      { name:'E小调五声音阶+Muting Strings', duration:600, type:'practice', metronome:{enabled:true,bpm:80,timeSig:'4/4',ladderMode:false,sound:'click'} },
+      { name:'全下扫8分音符练习', duration:480, type:'practice', metronome:{enabled:true,bpm:80,timeSig:'4/4',ladderMode:false,sound:'click'} },
+      { name:'Riff练习（Wish You Were Here）', duration:300, type:'practice', metronome:{enabled:false} },
+      { name:'开放位置前三品音符复习', duration:300, type:'practice', metronome:{enabled:false} },
+      { name:'歌曲练习', duration:600, type:'practice', metronome:{enabled:false} } ]}
+];
+
+// ====== 节拍器引擎 ======
+class MetronomeEngine {
+  constructor() {
+    this.ctx = null; this.isPlaying = false; this.bpm = 120; this.beatsPerBar = 4;
+    this.timerId = null; this.scheduleAhead = 0.1; this.nextBeat = 0; this.currentBeat = 0;
+    this.soundType = 'click';
+    this.ladderMode = false; this.ladderStart = 60; this.ladderEnd = 120;
+    this.ladderStep = 5; this.ladderLevels = 12; this.ladderDuration = 30;
+    this.ladderStepMode = 'manual'; this.ladderElapsed = 0; this.currentLadderBpm = 60;
+    this.onBeat = null; this.startTime = 0; this._ladderTimer = null;
+  }
+  getBeatsPerBar() { return this.beatsPerBar; }
+  calcLadderBpm(elapsedSec) {
+    if (!this.ladderMode) return this.bpm;
+    if (this.ladderDuration <= 0) return this.ladderStart;
+    const level = Math.floor(elapsedSec / this.ladderDuration);
+    const step = this.ladderStepMode === 'auto' && this.ladderLevels > 1
+      ? (this.ladderEnd - this.ladderStart) / (this.ladderLevels - 1) : this.ladderStep;
+    return clamp(this.ladderStart + level * step, 0, Math.max(this.ladderStart, this.ladderEnd));
+  }
+  start() {
+    if (this.isPlaying) return;
+    if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+    this.isPlaying = true; this.currentBeat = 0;
+    this.startTime = this.ctx.currentTime; this.nextBeat = this.ctx.currentTime;
+    this.ladderElapsed = 0;
+    if (this.ladderMode) {
+      this.currentLadderBpm = this.ladderStart;
+      this._ladderTimer = setInterval(() => {
+        if (!this.isPlaying) return;
+        this.ladderElapsed += 1;
+        const bpm = this.calcLadderBpm(this.ladderElapsed);
+        this.currentLadderBpm = bpm;
+        if (this.onBeat) this.onBeat(-1, bpm);
+      }, 1000);
+    }
+    this.scheduleNext();
+  }
+  stop() {
+    this.isPlaying = false;
+    if (this.timerId) { clearTimeout(this.timerId); this.timerId = null; }
+    if (this._ladderTimer) { clearInterval(this._ladderTimer); this._ladderTimer = null; }
+    this.currentBeat = 0;
+  }
+  scheduleNext() {
+    if (!this.isPlaying) return;
+    while (this.nextBeat < this.ctx.currentTime + this.scheduleAhead) {
+      const bpm = this.ladderMode ? this.currentLadderBpm : this.bpm;
+      const interval = 60 / Math.max(bpm, 1);
+      const beat = this.currentBeat;
+      const time = this.nextBeat;
+      const isDownbeat = beat % this.getBeatsPerBar() === 0;
+      this.playClick(time, isDownbeat ? 0.8 : 0.4);
+      if (this.onBeat) this.onBeat(beat, bpm);
+      this.currentBeat++; this.nextBeat += interval;
+    }
+    this.timerId = setTimeout(() => this.scheduleNext(), 25);
+  }
+  playClick(time, vol) {
+    try {
+      switch (this.soundType) {
+        case 'beep': {
+          const o = this.ctx.createOscillator(); const g = this.ctx.createGain();
+          o.type = 'sine'; o.connect(g); g.connect(this.ctx.destination);
+          o.frequency.setValueAtTime(880, time);
+          g.gain.setValueAtTime(vol * 0.8, time);
+          g.gain.exponentialRampToValueAtTime(0.001, time + 0.06);
+          o.start(time); o.stop(time + 0.06); break;
+        }
+        case 'electronic': {
+          const o = this.ctx.createOscillator(); const g = this.ctx.createGain();
+          o.type = 'square'; o.connect(g); g.connect(this.ctx.destination);
+          o.frequency.setValueAtTime(1000, time);
+          g.gain.setValueAtTime(vol * 0.25, time);
+          g.gain.exponentialRampToValueAtTime(0.001, time + 0.03);
+          o.start(time); o.stop(time + 0.03); break;
+        }
+        default: {
+          const o = this.ctx.createOscillator(); const g = this.ctx.createGain();
+          o.type = 'triangle'; o.connect(g); g.connect(this.ctx.destination);
+          o.frequency.setValueAtTime(800, time);
+          g.gain.setValueAtTime(vol, time);
+          g.gain.exponentialRampToValueAtTime(0.001, time + 0.04);
+          o.start(time); o.stop(time + 0.04);
+        }
+      }
+    } catch(e) {}
+  }
+  updateBpm(v) { this.bpm = clamp(v, 0, 200); }
+  updateTimeSig(sig) { const map = { '2/4':2, '3/4':3, '4/4':4, '6/8':6 }; this.beatsPerBar = map[sig] || 4; }
+}
+function createMetronome() { return new MetronomeEngine(); }
+
+// ====== 阶梯工具 ======
+function calcLadderLevels(start, end, step) { return step > 0 ? Math.floor((end - start) / step) + 1 : 1; }
+function calcLadderTotalTime(levels, dur) { return levels * dur; }
+function updateLadderTotalTime(sEl, eEl, stepEl, lvlEl, durEl, totalEl, modeQuery) {
+  const start = parseInt(sEl.value) || 60; const end = parseInt(eEl.value) || 120;
+  const dur = parseInt(durEl.value) || 30;
+  const isManual = document.querySelector(modeQuery).value === 'manual';
+  let levels;
+  if (isManual) { const step = parseInt(stepEl.value) || 5; levels = step > 0 ? Math.floor((end - start) / step) + 1 : 1; }
+  else levels = parseInt(lvlEl.value) || 2;
+  if (levels < 1) levels = 1;
+  totalEl.textContent = '共 ' + levels + ' 级 · 总时长 ' + formatTime(calcLadderTotalTime(levels, dur));
+}
+
+// ====== 模板 ======
+function renderTemplateSelect() {
+  const sel = document.getElementById('template-select');
+  sel.innerHTML = templates.map((t,i) => '<option value="'+i+'">'+t.name+' ('+formatTime(t.modules.reduce((s,m)=>s+m.duration,0))+')</option>').join('');
+  document.getElementById('template-total').textContent = templates.length+' 个模板';
+}
+function loadTemplate(idx) {
+  idx = parseInt(idx);
+  if (isNaN(idx)||idx<0||idx>=templates.length) return;
+  const t = templates[idx];
+  modules = t.modules.map(m=>({...m, metronome:m.metronome?{...m.metronome}:{enabled:false}, id:genId()}));
+  renderModules(); saveState();
+}
+document.getElementById('template-select').addEventListener('change',()=>loadTemplate(document.getElementById('template-select').value));
+document.getElementById('btn-template-save').addEventListener('click',()=>{
+  if (modules.length===0) { alert('当前没有模块可保存'); return; }
+  const name = prompt('请输入模板名称：');
+  if (!name||!name.trim()) return;
+  templates.push({id:genId(), name:name.trim(), modules:modules.map(m=>({...m, metronome:m.metronome?{...m.metronome}:{enabled:false}}))});
+  renderTemplateSelect(); document.getElementById('template-select').value = templates.length-1; saveState();
+});
+document.getElementById('btn-template-del').addEventListener('click',()=>{
+  const idx = parseInt(document.getElementById('template-select').value);
+  if (isNaN(idx)||idx<0||idx>=templates.length) return;
+  if (!confirm('确定删除模板 "'+templates[idx].name+'"?')) return;
+  const t=templates[idx];
+  if(t.id&&t.id.startsWith('builtin-')){settings.deletedBuiltins=settings.deletedBuiltins||[];if(!settings.deletedBuiltins.includes(t.id))settings.deletedBuiltins.push(t.id);}
+  templates.splice(idx,1); renderTemplateSelect(); saveState();
+});
+
+// ====== 模块管理 ======
+function renderModules() {
+  const el = document.getElementById('module-list');
+  if (modules.length===0) { el.innerHTML='<div class="empty-state"><p>还没有练习模块，点击下方添加</p></div>'; updateTotalTime(); return; }
+  el.innerHTML = modules.map((m,i)=>`
+    <div class="module-item" draggable="true" data-index="${i}">
+      <span class="handle"></span>
+      <span class="name">${m.name}</span>
+      <span class="badge ${m.type}">${m.type==='practice'?'练习':'休息'}</span>
+      ${m.metronome&&m.metronome.enabled?'<span class="badge metro">♪</span>':''}
+      <span class="duration">${formatTime(m.duration)}</span>
+      <div class="module-actions">
+        ${m.type==='practice'?`<button class="btn btn-sm" data-edit="${i}">⚙️</button>`:''}
+        <button class="btn btn-sm btn-danger" data-del="${i}">✕</button>
+      </div>
+    </div>`).join('');
+
+  let dragSrc = null;
+  el.querySelectorAll('.module-item').forEach(item=>{
+    item.addEventListener('dragstart',e=>{ dragSrc=parseInt(item.dataset.index); item.classList.add('dragging'); e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain',String(dragSrc)); });
+    item.addEventListener('dragend',()=>{ item.classList.remove('dragging'); el.querySelectorAll('.module-item').forEach(d=>d.classList.remove('drag-over')); dragSrc=null; });
+    item.addEventListener('dragover',e=>e.preventDefault());
+    item.addEventListener('dragenter',e=>{ e.preventDefault(); item.classList.add('drag-over'); });
+    item.addEventListener('dragleave',()=>item.classList.remove('drag-over'));
+    item.addEventListener('drop',e=>{
+      e.preventDefault(); item.classList.remove('drag-over');
+      const src = parseInt(e.dataTransfer.getData('text/plain'));
+      const tgt = parseInt(item.dataset.index);
+      if (!isNaN(src)&&src!==tgt) { const [m]=modules.splice(src,1); modules.splice(tgt,0,m); renderModules(); saveState(); }
+    });
+  });
+  el.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>openModal(parseInt(b.dataset.edit))));
+  el.querySelectorAll('[data-del]').forEach(b=>{ b.addEventListener('click',()=>{ modules.splice(parseInt(b.dataset.del),1); renderModules(); saveState(); }); });
+  updateTotalTime();
+}
+function updateTotalTime() {
+  const t=modules.reduce((s,m)=>s+m.duration,0);
+  document.getElementById('total-time-display').textContent=formatTime(t);
+  return t;
+}
+document.getElementById('btn-add-module').addEventListener('click',()=>{
+  modules.push({id:genId(), name:'练习'+(modules.filter(m=>m.type==='practice').length+1), duration:300, type:'practice', metronome:{enabled:false}});
+  renderModules(); saveState();
+});
+document.getElementById('btn-add-rest').addEventListener('click',()=>{
+  modules.push({id:genId(), name:'休息', duration:180, type:'rest', metronome:{enabled:false}});
+  renderModules(); saveState();
+});
+// ====== 模态框 ======
+let editIdx = -1;
+function openModal(idx) {
+  editIdx=idx; const m=modules[idx];
+  document.getElementById('modal-title').textContent='模块设置';
+  document.getElementById('modal-name').value=m.name;
+  document.getElementById('modal-min').value=Math.floor(m.duration/60);
+  document.getElementById('modal-sec').value=m.duration%60;
+  const ms=m.metronome||{enabled:false,bpm:80,timeSig:'4/4',sound:'click',ladderMode:false,ladderStart:60,ladderEnd:120,ladderStep:5,ladderLevels:12,ladderDuration:30,ladderStepMode:'manual'};
+  document.getElementById('modal-metro-enable').checked=ms.enabled;
+  document.getElementById('modal-metro-settings').style.display=ms.enabled?'block':'none';
+  document.getElementById('modal-bpm').value=ms.bpm; document.getElementById('modal-bpm-display').textContent=ms.bpm;
+  document.getElementById('modal-time-sig').value=ms.timeSig||'4/4';
+  document.getElementById('modal-sound').value=ms.sound||'click';
+  document.getElementById('modal-ladder').checked=ms.ladderMode;
+  document.getElementById('modal-ladder-settings').style.display=ms.ladderMode?'block':'none';
+  document.getElementById('modal-ladder-start').value=ms.ladderStart; document.getElementById('modal-ladder-end').value=ms.ladderEnd;
+  const sm=ms.ladderStepMode||'manual';
+  document.querySelector('input[name="modal-ladder-step-mode"][value="'+sm+'"]').checked=true;
+  document.getElementById('modal-ladder-step').value=ms.ladderStep||5;
+  document.getElementById('modal-ladder-levels').value=ms.ladderLevels||12;
+  document.getElementById('modal-ladder-duration').value=ms.ladderDuration||30;
+  const show=sm==='manual';
+  document.getElementById('modal-ladder-step-row').style.display=show?'':'none';
+  document.getElementById('modal-ladder-levels-row').style.display=show?'none':'';
+  updateModalLadderTotal();
+  document.getElementById('modal-overlay').classList.add('show');
+}
+function closeModal(){document.getElementById('modal-overlay').classList.remove('show');}
+function updateModalLadderTotal(){updateLadderTotalTime(document.getElementById('modal-ladder-start'),document.getElementById('modal-ladder-end'),document.getElementById('modal-ladder-step'),document.getElementById('modal-ladder-levels'),document.getElementById('modal-ladder-duration'),document.getElementById('modal-ladder-total-time'),'input[name="modal-ladder-step-mode"]:checked');}
+function saveModal(){
+  if(editIdx<0||editIdx>=modules.length)return;
+  const m=modules[editIdx]; m.name=document.getElementById('modal-name').value||'未命名';
+  const min=parseInt(document.getElementById('modal-min').value)||0; const sec=parseInt(document.getElementById('modal-sec').value)||0;
+  m.duration=clamp(min*60+sec,1,99999);
+  const en=document.getElementById('modal-metro-enable').checked;
+  if(en){
+    const sm=document.querySelector('input[name="modal-ladder-step-mode"]:checked').value;
+    m.metronome={enabled:true, bpm:clamp(parseInt(document.getElementById('modal-bpm').value)||80,0,200), timeSig:document.getElementById('modal-time-sig').value, sound:document.getElementById('modal-sound').value, ladderMode:document.getElementById('modal-ladder').checked, ladderStart:clamp(parseInt(document.getElementById('modal-ladder-start').value)||60,0,200), ladderEnd:clamp(parseInt(document.getElementById('modal-ladder-end').value)||120,0,200), ladderStep:clamp(parseInt(document.getElementById('modal-ladder-step').value)||5,1,200), ladderLevels:clamp(parseInt(document.getElementById('modal-ladder-levels').value)||2,2,200), ladderDuration:clamp(parseInt(document.getElementById('modal-ladder-duration').value)||30,5,600), ladderStepMode:sm};
+  } else m.metronome={enabled:false};
+  closeModal(); renderModules(); saveState();
+}
+document.querySelectorAll('input[name="modal-ladder-step-mode"]').forEach(r=>r.addEventListener('change',function(){
+  const m=this.value==='manual'; document.getElementById('modal-ladder-step-row').style.display=m?'':'none'; document.getElementById('modal-ladder-levels-row').style.display=m?'none':''; updateModalLadderTotal();
+}));
+['modal-ladder-start','modal-ladder-end','modal-ladder-step','modal-ladder-levels','modal-ladder-duration'].forEach(id=>{
+  document.getElementById(id).addEventListener('change',updateModalLadderTotal);
+  document.getElementById(id).addEventListener('input',updateModalLadderTotal);
+});
+document.getElementById('modal-overlay').addEventListener('click',e=>{if(e.target===document.getElementById('modal-overlay'))closeModal();});
+document.getElementById('modal-cancel').addEventListener('click',closeModal);
+document.getElementById('modal-save').addEventListener('click',saveModal);
+document.getElementById('modal-bpm').addEventListener('input',function(){document.getElementById('modal-bpm-display').textContent=this.value;});
+document.getElementById('modal-metro-enable').addEventListener('change',function(){document.getElementById('modal-metro-settings').style.display=this.checked?'block':'none';});
+document.getElementById('modal-ladder').addEventListener('change',function(){document.getElementById('modal-ladder-settings').style.display=this.checked?'block':'none';});
+
+// ====== 练习会话 ======
+function startPractice(){
+  if(modules.length===0)return;
+  const now=new Date();
+  session={modules:modules.map(m=>({...m,metronome:m.metronome?{...m.metronome}:{enabled:false},_status:'pending',_actualSeconds:0})), currentIdx:0, remaining:modules[0].duration, running:false, paused:false, timerInterval:null, moduleStartTime:0, moduleElapsed:0, startTime:now, countdown:document.getElementById('setting-countdown').checked, autoSwitch:document.getElementById('setting-auto').checked};
+  document.getElementById('timer-setup').style.display='none'; document.getElementById('timer-active').style.display='block';
+  renderActiveModule(); startCurrentModule();
+}
+function startCurrentModule(){
+  if(!session)return; const mod=session.modules[session.currentIdx]; if(!mod){endPractice();return;}
+  if(mod._status!=='completed')mod._status='active';
+  session.remaining=mod.duration; session.moduleElapsed=0; session.moduleStartTime=performance.now(); session.running=true; session.paused=false;
+  if(mod.metronome&&mod.metronome.enabled)startPracticeMetronome(mod);else stopPracticeMetronome();
+  if(session.timerInterval)clearInterval(session.timerInterval);
+  session.timerInterval=setInterval(tickTimer,100); renderActiveModule();
+}
+function tickTimer(){
+  if(!session||!session.running||session.paused)return;
+  const delta=(performance.now()-session.moduleStartTime)/1000; session.moduleElapsed=delta;
+  const mod=session.modules[session.currentIdx]; const elapsed=Math.floor(delta);
+  if(practiceMetro&&mod.metronome&&mod.metronome.ladderMode){practiceMetro.ladderElapsed=elapsed; practiceMetro.currentLadderBpm=practiceMetro.calcLadderBpm(elapsed);}
+  if(session.countdown)session.remaining=Math.max(0,mod.duration-elapsed); else session.remaining=elapsed;
+  renderActiveModule();
+  if(session.countdown&&elapsed>=mod.duration)moduleComplete();
+}
+function moduleComplete(){
+  if(!session)return; const mod=session.modules[session.currentIdx];
+  mod._status='completed'; mod._actualSeconds=Math.round(session.moduleElapsed);
+  stopPracticeMetronome();
+  if(session.currentIdx>=session.modules.length-1){endPractice();return;}
+  session.currentIdx++;
+  if(session.autoSwitch)startCurrentModule(); else {session.running=false; if(session.timerInterval){clearInterval(session.timerInterval);session.timerInterval=null;} renderActiveModule();}
+}
+function endPractice(){
+  if(session){
+    stopPracticeMetronome(); if(session.timerInterval)clearInterval(session.timerInterval);
+    const endTime=new Date(); const totalSec=Math.floor((endTime-session.startTime)/1000);
+    const dateStr=session.startTime.getFullYear()+'-'+pad2(session.startTime.getMonth()+1)+'-'+pad2(session.startTime.getDate());
+    const allModules=session.modules.map(m=>({name:m.name,plannedDuration:m.duration,actualSeconds:m._actualSeconds||0,type:m.type,metronome:m.metronome,status:m._status||'pending'}));
+    const allDone=allModules.every(m=>m.status==='completed');
+logs.unshift({id:genId(), date:dateStr+' '+pad2(session.startTime.getHours())+':'+pad2(session.startTime.getMinutes()), dateOnly:dateStr, startTime:pad2(session.startTime.getHours())+':'+pad2(session.startTime.getMinutes()), endTime:pad2(endTime.getHours())+':'+pad2(endTime.getMinutes()), totalSeconds:totalSec, modules:allModules, status:allDone?'completed':'partial'});
+    saveState(); renderLogs();
+  }
+  session=null; document.getElementById('timer-setup').style.display='block'; document.getElementById('timer-active').style.display='none';
+}
+function renderActiveModule(){
+  if(!session)return; const mod=session.modules[session.currentIdx]; if(!mod)return;
+  document.getElementById('active-module-name').textContent=mod.name;
+  const dt=session.countdown?session.remaining:session.moduleElapsed;
+  document.getElementById('active-time').textContent=formatTime(dt);
+  const te=document.getElementById('active-time'); te.className='time';
+  if(session.countdown&&session.remaining<=10)te.classList.add('danger'); else if(session.countdown&&session.remaining<=30)te.classList.add('warning');
+  const p=session.countdown?(1-session.remaining/mod.duration)*100:(session.moduleElapsed/mod.duration)*100;
+  document.getElementById('active-progress').style.width=clamp(p,0,100)+'%';
+  const nxt=session.modules[session.currentIdx+1];
+  document.getElementById('active-next').textContent=nxt?'下一个：'+nxt.name+' ('+formatTime(nxt.duration)+')':'最后一个模块';
+  const le=document.getElementById('active-ladder-status');
+  if(mod.metronome&&mod.metronome.enabled&&mod.metronome.ladderMode){
+    const bpm=practiceMetro?practiceMetro.currentLadderBpm:mod.metronome.ladderStart;
+    const m=mod.metronome; const step=m.ladderStepMode==='auto'&&m.ladderLevels>1?(m.ladderEnd-m.ladderStart)/(m.ladderLevels-1):m.ladderStep;
+    const total=step>0?Math.floor((m.ladderEnd-m.ladderStart)/step)+1:1;
+    const lvl=Math.min(Math.floor(session.moduleElapsed/(m.ladderDuration||30))+1,total);
+    le.textContent='阶梯练习 第 '+lvl+'/'+total+' 级  BPM: '+Math.round(bpm);
+  } else le.textContent='';
+  const pe=document.getElementById('active-module-progress');
+  pe.innerHTML=session.modules.map((m,i)=>{let c='module-dot';if(m._status==='completed')c+=' done';else if(i===session.currentIdx&&m._status!=='skipped')c+=' current';return '<div class="'+c+'" title="'+m.name+' ('+formatTime(m.duration)+')">'+(m.type==='rest'?'休':(i+1))+'</div>';}).join('');
+}
+
+// ====== 练习中的节拍器 ======
+function startPracticeMetronome(mod){
+  stopPracticeMetronome(); practiceMetro=createMetronome();
+  const m=mod.metronome; practiceMetro.bpm=m.bpm; practiceMetro.updateTimeSig(m.timeSig); practiceMetro.soundType=m.sound||'click'; practiceMetro.ladderMode=m.ladderMode;
+  if(m.ladderMode){practiceMetro.ladderStart=m.ladderStart; practiceMetro.ladderEnd=m.ladderEnd; practiceMetro.ladderStep=m.ladderStep||5; practiceMetro.ladderLevels=m.ladderLevels||12; practiceMetro.ladderDuration=m.ladderDuration||30; practiceMetro.ladderStepMode=m.ladderStepMode||'manual'; practiceMetro.ladderElapsed=0; practiceMetro.currentLadderBpm=m.ladderStart;}
+  practiceMetro.start();
+}
+function stopPracticeMetronome(){if(practiceMetro){practiceMetro.stop();practiceMetro=null;}}
+
+// ====== 控制按钮 ======
+document.getElementById('btn-start').addEventListener('click',startPractice);
+document.getElementById('btn-pause').addEventListener('click',()=>{
+  if(!session)return;
+  if(session.paused){session.paused=false;session.moduleStartTime=performance.now()-(session.moduleElapsed*1000);session.running=true;document.getElementById('btn-pause').textContent='⏸ 暂停';if(practiceMetro)practiceMetro.start();}
+  else{session.paused=true;session.running=false;document.getElementById('btn-pause').textContent='▶ 继续';if(practiceMetro)practiceMetro.stop();}
+});
+document.getElementById('btn-stop').addEventListener('click',()=>{if(confirm('确定结束本次练习？'))endPractice();});
+
+(function(){
+  const c=document.querySelector('.timer-controls'); const b=document.createElement('button');
+  b.className='btn';b.id='btn-manual-next';b.textContent='→ 下一项';b.style.display='none';
+  c.insertBefore(b,c.querySelector('#btn-stop'));
+  b.addEventListener('click',()=>{if(!session)return;if(session.running)moduleComplete();else startCurrentModule();});
+})();
+const _orm=renderActiveModule;
+renderActiveModule=function(){_orm();const b=document.getElementById('btn-manual-next');b.style.display=(session&&(!session.autoSwitch&&!session.running||!session.countdown))?'':'none';};
+document.getElementById('setting-countdown').addEventListener('change',function(){settings.countdown=this.checked;saveState();});
+document.getElementById('setting-auto').addEventListener('change',function(){settings.autoSwitch=this.checked;saveState();});
+
+// ====== 独立节拍器 UI ======
+function initStandaloneMetronome(){
+  if(_metroInit)return;_metroInit=true;if(!metro)metro=createMetronome();
+  const slider=document.getElementById('metro-slider'),input=document.getElementById('metro-bpm-input'),display=document.getElementById('metro-bpm-display'),timeSig=document.getElementById('metro-time-sig'),toggleBtn=document.getElementById('btn-metro-toggle'),ladderCheck=document.getElementById('metro-ladder'),ladderSettings=document.getElementById('metro-ladder-settings'),ladderStatus=document.getElementById('metro-ladder-status'),beatsEl=document.getElementById('metro-beats'),soundEl=document.getElementById('metro-sound'),countdownCheck=document.getElementById('metro-countdown-enable'),countdownMin=document.getElementById('metro-countdown-min'),countdownSec=document.getElementById('metro-countdown-sec');
+  let metroCountdownId=null,metroCountdownRemaining=0;
+  function updateBeatsUI(beat,bpm){if(beat===-1){ladderStatus.textContent='当前级别 BPM: '+Math.round(bpm);if(metroCountdownRemaining>0)display.textContent=Math.round(bpm)+'  '+formatTime(metroCountdownRemaining);else display.textContent=Math.round(bpm);return;}beatsEl.querySelectorAll('.beat-dot').forEach((d,i)=>d.classList.toggle('active',i===beat%d.parentElement.children.length));}
+  function renderBeats(){const map={'2/4':2,'3/4':3,'4/4':4,'6/8':6};const n=map[timeSig.value]||4;beatsEl.innerHTML='';for(let i=0;i<n;i++){const d=document.createElement('div');d.className='beat-dot'+(i===0?' emphasis':'');beatsEl.appendChild(d);}}
+  renderBeats();timeSig.addEventListener('change',renderBeats);metro.onBeat=updateBeatsUI;
+  slider.addEventListener('input',()=>{const v=parseInt(slider.value);input.value=v;display.textContent=v;metro.updateBpm(v);});
+  input.addEventListener('change',()=>{let v=clamp(parseInt(input.value)||0,0,200);input.value=v;slider.value=v;display.textContent=v;metro.updateBpm(v);});
+  timeSig.addEventListener('change',()=>{metro.updateTimeSig(timeSig.value);renderBeats();});
+  soundEl.addEventListener('change',()=>{metro.soundType=soundEl.value;});
+  ladderCheck.addEventListener('change',()=>{ladderSettings.style.display=ladderCheck.checked?'block':'none';metro.ladderMode=ladderCheck.checked;updateStandaloneLadderParams();if(!ladderCheck.checked){ladderStatus.textContent='';display.textContent=input.value;}});
+  document.querySelectorAll('input[name="ladder-step-mode"]').forEach(r=>r.addEventListener('change',function(){const m=this.value==='manual';document.getElementById('ladder-step-row').style.display=m?'':'none';document.getElementById('ladder-levels-row').style.display=m?'none':'';updateStandaloneLadderTotal();}));
+  ['ladder-start','ladder-end','ladder-step','ladder-levels','ladder-duration'].forEach(id=>{const el=document.getElementById(id);el.addEventListener('change',updateStandaloneLadderTotal);el.addEventListener('input',updateStandaloneLadderTotal);});
+  function stopMetroCountdown(){if(metroCountdownId){clearInterval(metroCountdownId);metroCountdownId=null;}}
+  function updateMetroDisplay(){var b=metro.ladderMode?metro.currentLadderBpm:parseInt(slider.value);display.textContent=b+(metroCountdownRemaining>0?'  '+formatTime(metroCountdownRemaining):'');}
+  toggleBtn.addEventListener('click',()=>{
+    if(metro.isPlaying){
+      metro.stop();stopMetroCountdown();
+      toggleBtn.textContent='▶ 开始';toggleBtn.className='btn btn-primary';
+      ladderStatus.textContent='';beatsEl.querySelectorAll('.beat-dot').forEach(d=>d.classList.remove('active'));
+      display.textContent=parseInt(slider.value);
+    }else{
+      metro.updateBpm(parseInt(slider.value));metro.updateTimeSig(timeSig.value);metro.soundType=soundEl.value;
+      metro.ladderMode=ladderCheck.checked;updateStandaloneLadderParams();
+      if(metro.ladderMode){metro.ladderElapsed=0;metro.currentLadderBpm=metro.ladderStart;display.textContent=metro.ladderStart;}
+      // Countdown
+      stopMetroCountdown();
+      if(countdownCheck.checked){
+        metroCountdownRemaining=(parseInt(countdownMin.value)||0)*60+(parseInt(countdownSec.value)||0);
+        if(metroCountdownRemaining>0){
+          metroCountdownId=setInterval(()=>{
+            metroCountdownRemaining--;
+            updateMetroDisplay();
+            if(metroCountdownRemaining<=0){
+              metro.stop();stopMetroCountdown();
+              toggleBtn.textContent='▶ 开始';toggleBtn.className='btn btn-primary';
+              ladderStatus.textContent='';beatsEl.querySelectorAll('.beat-dot').forEach(d=>d.classList.remove('active'));
+              display.textContent=parseInt(slider.value);
+            }
+          },1000);
+        }
+      }
+      metro.start();toggleBtn.textContent='⏹ 停止';toggleBtn.className='btn btn-danger';
+    }
+  });
+}
+function updateStandaloneLadderParams(){
+  metro.ladderStart=parseInt(document.getElementById('ladder-start').value)||60; metro.ladderEnd=parseInt(document.getElementById('ladder-end').value)||120; metro.ladderStep=parseInt(document.getElementById('ladder-step').value)||5; metro.ladderLevels=parseInt(document.getElementById('ladder-levels').value)||12; metro.ladderDuration=parseInt(document.getElementById('ladder-duration').value)||30; metro.ladderStepMode=document.querySelector('input[name="ladder-step-mode"]:checked').value;
+}
+function updateStandaloneLadderTotal(){updateLadderTotalTime(document.getElementById('ladder-start'),document.getElementById('ladder-end'),document.getElementById('ladder-step'),document.getElementById('ladder-levels'),document.getElementById('ladder-duration'),document.getElementById('ladder-total-time'),'input[name="ladder-step-mode"]:checked');}
+
+// ====== 日志 ======
+function getPeriodRange(view,offset){
+  const now=new Date(); now.setHours(0,0,0,0);
+  if(view==='week'){
+    const mon=getMonday(now); mon.setDate(mon.getDate()+offset*7);
+    const sun=new Date(mon); sun.setDate(sun.getDate()+6);
+    return {start:mon,end:sun};
+  } else if(view==='month'){
+    let y=now.getFullYear(),m=now.getMonth()+offset;
+    if(m<0){y+=Math.floor(m/12)-1; m=12+m%12;} else if(m>11){y+=Math.floor(m/12); m=m%12;}
+    return {start:new Date(y,m,1), end:new Date(y,m+1,0)};
+  }
+  return null;
+}
+function formatPeriodLabel(view,range){
+  if(!range)return '全部';
+  if(view==='week'){
+    const s=range.start; const e=range.end;
+    return s.getFullYear()+'年'+(s.getMonth()+1)+'月'+s.getDate()+'日 - '+(e.getMonth()+1)+'月'+e.getDate()+'日';
+  }
+  return range.start.getFullYear()+'年'+(range.start.getMonth()+1)+'月';
+}
+
+function renderLogs(){
+  const el=document.getElementById('log-list');
+  const countEl=document.getElementById('log-count');
+  const periodLabel=document.getElementById('period-label');
+
+  if(logs.length===0){
+    el.innerHTML='<div class="empty-state"><p>还没有练习记录</p></div>';
+    countEl.textContent='共 0 次练习';
+    periodLabel.textContent='全部';
+    return;
+  }
+
+  let filtered=logs;
+  let range=null;
+  if(logView!=='day'){
+    range=getPeriodRange(logView,logPeriodOffset);
+    if(range){
+      const s=range.start.getTime(),e=range.end.getTime()+86400000;
+      filtered=logs.filter(l=>{const d=new Date(l.dateOnly).getTime();return d>=s&&d<e;});
+    }
+    periodLabel.textContent=formatPeriodLabel(logView,range);
+  } else {
+    periodLabel.textContent='全部日志';
+  }
+
+  // Group by dateOnly
+  const groups={};
+  filtered.forEach(log=>{if(!groups[log.dateOnly])groups[log.dateOnly]=[];groups[log.dateOnly].push(log);});
+  const sortedDates=Object.keys(groups).sort().reverse();
+
+  let html='';
+  let totalPeriod=0;
+  let dayCount=0;
+
+  sortedDates.forEach(dateStr=>{
+    const dayLogs=groups[dateStr];
+    const dayTotal=dayLogs.reduce((s,l)=>s+l.totalSeconds,0);
+    totalPeriod+=dayTotal; dayCount++;
+    const d=new Date(dateStr);
+    const dayComplete=dayLogs.every(l=>l.status==='completed');
+
+    html+='<div class="log-day-group">';
+    html+='<div class="log-day-header">';
+    html+='<span>'+(d.getMonth()+1)+'月'+d.getDate()+'日（周'+DAY_NAMES[d.getDay()]+'）</span>';
+    html+='<span class="log-day-total">'+formatTime(dayTotal)+'</span>';
+    html+='<span class="log-day-status">'+(dayComplete?'✅':'⚠️')+'</span>';
+    html+='</div>';
+
+    dayLogs.forEach(log=>{
+      const sessStatus=log.status==='completed'?'✅':'⚠️';
+      html+='<div class="log-session">';
+      html+='<div class="log-session-time">'+(log.startTime||'--:--')+' → '+(log.endTime||'--:--')+'（'+formatTime(log.totalSeconds)+'） '+sessStatus+'</div>';
+      html+='<div class="log-modules">';
+      log.modules.forEach(m=>{
+        const tag=m.metronome&&m.metronome.enabled?' (♪'+m.metronome.sound+')':'';
+        const ms=m.status||'completed';
+        const statusIcon=ms==='completed'?'✓':(ms==='skipped'?'⏭':'○');
+        html+='<div class="log-module-item"><span>'+m.name+'</span><span>'+formatTime(m.actualSeconds||0)+' / '+formatTime(m.plannedDuration||m.duration)+' '+statusIcon+tag+'</span></div>';
+      });
+      html+='</div></div>';
+    });
+    html+='</div>';
+  });
+
+  countEl.textContent='共 '+logs.length+' 次练习';
+
+  if(logView!=='day'&&filtered.length>0){
+    html+='<div class="log-period-summary">期间总计：'+dayCount+' 天  ·  总练习 '+formatTime(totalPeriod)+'</div>';
+  }
+
+  el.innerHTML=html;
+}
+
+// ====== 日志控制 ======
+document.querySelectorAll('[data-view]').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('[data-view]').forEach(b=>b.classList.remove('active-view'));
+    btn.classList.add('active-view');
+    logView=btn.dataset.view;
+    logPeriodOffset=0;
+    renderLogs();
+  });
+});
+document.getElementById('btn-period-prev').addEventListener('click',()=>{logPeriodOffset--;renderLogs();});
+document.getElementById('btn-period-next').addEventListener('click',()=>{logPeriodOffset++;renderLogs();});
+document.getElementById('btn-clear-logs').addEventListener('click',()=>{if(confirm('确定清空所有练习日志？')){logs=[];saveState();renderLogs();}});
+
+// ====== 标签切换 ======
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-'+btn.dataset.tab).classList.add('active');
+    if(btn.dataset.tab==='logs')renderLogs();
+    if(btn.dataset.tab==='metronome')initStandaloneMetronome();
+  });
+});
+
+// ====== 存储 ======
+function saveState(){
+  try{
+    localStorage.setItem('guitar-trainer-modules',JSON.stringify(modules));
+    localStorage.setItem('guitar-trainer-logs',JSON.stringify(logs));
+    localStorage.setItem('guitar-trainer-settings',JSON.stringify(settings));
+    localStorage.setItem('guitar-trainer-templates',JSON.stringify(templates));
+  }catch(e){}
+}
+function loadState(){
+  try{
+    const m=localStorage.getItem('guitar-trainer-modules');
+    const l=localStorage.getItem('guitar-trainer-logs');
+    const s=localStorage.getItem('guitar-trainer-settings');
+    const t=localStorage.getItem('guitar-trainer-templates');
+    if(m)modules=JSON.parse(m);
+    if(l)logs=JSON.parse(l);
+    if(s)Object.assign(settings,JSON.parse(s));
+    const deleted=settings.deletedBuiltins||[];
+    templates = DEFAULT_TEMPLATES.filter(dt=>!deleted.includes(dt.id)).map(dt=>({...dt, modules:dt.modules.map(m=>({...m}))}));
+    if(t){
+      const saved = JSON.parse(t);
+      saved.forEach(st => {
+        if(!templates.find(dt => dt.id === st.id)){
+          templates.push(st);
+        }
+      });
+    }
+  }catch(e){templates = DEFAULT_TEMPLATES.map(dt=>({...dt, modules:dt.modules.map(m=>({...m}))}));}
+}
+
+// ====== 初始化 ======
+// 重置模板/模块缓存，保留练习日志
+try{['guitar-trainer-modules','guitar-trainer-templates','guitar-trainer-settings'].forEach(k=>localStorage.removeItem(k))}catch(e){}
+loadState();
+document.getElementById('setting-countdown').checked=true;
+document.getElementById('setting-auto').checked=true;
+
+if(templates.length>0){
+  modules=templates[0].modules.map(m=>({...m,metronome:m.metronome?{...m.metronome}:{enabled:false},id:genId()}));
+  saveState();
+}
+renderTemplateSelect();
+renderModules();
+renderLogs();
+initStandaloneMetronome();
+
+window.addEventListener('beforeunload',e=>{if(session&&session.running){e.preventDefault();e.returnValue='练习正在进行中，确定离开？';}});
+console.log('🎸 吉他练习助手已加载');
+</script>
+</body>
+</html>
